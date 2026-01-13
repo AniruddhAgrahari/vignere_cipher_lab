@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vigenère Cipher Lab | Security Education</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;600;700&display=swap"
+        rel="stylesheet">
+    <!-- KaTeX for LaTeX rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body);"></script>
+
+    <style>
+        :root {
+            --emerald-glow: 0 0 15px rgba(52, 211, 153, 0.3);
+            --slate-glow: 0 0 20px rgba(15, 23, 42, 0.5);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            /* Slate-900 */
+            color: #e2e8f0;
+            /* Slate-200 */
+            overflow-x: hidden;
+        }
+
+        .mono {
+            font-family: 'Fira Code', monospace;
+        }
+
+        .cyber-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(52, 211, 153, 0.1);
+            box-shadow: var(--slate-glow);
+        }
+
+        .emerald-highlight {
+            color: #34d399;
+            /* Emerald-400 */
+            text-shadow: var(--emerald-glow);
+        }
+
+        .input-glow:focus {
+            outline: none;
+            border-color: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.2);
+        }
+
+        .key-repeater-grid {
+            overflow-x: auto;
+            scrollbar-width: none;
+            /* Firefox */
+            -ms-overflow-style: none;
+            /* IE/Edge */
+        }
+
+        .key-repeater-grid::-webkit-scrollbar {
+            display: none;
+            /* Chrome/Safari */
+        }
+
+        #math-display {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .char-box {
+            min-width: 2.2rem;
+            height: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(52, 211, 153, 0.2);
+            margin-right: 4px;
+            font-family: 'Fira Code', monospace;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            background: rgba(15, 23, 42, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .char-box.active {
+            background: rgba(52, 211, 153, 0.2);
+            border-color: #34d399;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 211, 153, 0.1);
+        }
+
+        /* Custom toggle switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #334155;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: #34d399;
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(26px);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen py-10 px-4 flex flex-col items-center">
+
+    <!-- Background Decor -->
+    <div class="fixed top-0 left-0 w-full h-full -z-10 opacity-10 pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-emerald-500 rounded-full blur-[120px]"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-600 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="text-center mb-12">
+        <h1 class="text-4xl md:text-5xl font-bold emerald-highlight mb-2">Vigenère Cipher Lab</h1>
+        <p class="text-slate-400 max-w-2xl mx-auto">An interactive tool for visualizing polyalphabetic substitution in
+            cryptography.</p>
+    </header>
+
+    <main class="w-full max-w-4xl space-y-8">
+        <!-- Main Controls -->
+        <section class="cyber-card rounded-2xl p-6 md:p-8">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                <div class="flex items-center space-x-4 bg-slate-800/50 p-2 rounded-full border border-slate-700">
+                    <span id="mode-encrypt"
+                        class="px-6 py-2 rounded-full transition-all duration-300 cursor-pointer font-semibold bg-emerald-500 text-slate-900">ENCRYPT</span>
+                    <span id="mode-decrypt"
+                        class="px-6 py-2 rounded-full transition-all duration-300 cursor-pointer font-semibold text-slate-400 hover:text-emerald-400">DECRYPT</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm uppercase tracking-widest text-slate-500 font-bold">Security Status:</span>
+                    <span
+                        class="text-sm px-3 py-1 bg-emerald-400/10 text-emerald-400 rounded-full border border-emerald-400/20 mono">SECURE_PROTOCOL</span>
+                </div>
+            </div>
+
+            <!-- Inputs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-2">
+                    <label for="input-text" class="block text-sm font-semibold uppercase tracking-wider text-slate-400"
+                        id="label-input">Plaintext</label>
+                    <textarea id="input-text" rows="4"
+                        class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-4 text-slate-200 input-glow transition-all mono"
+                        placeholder="Enter text to encrypt..."></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label for="input-key"
+                        class="block text-sm font-semibold uppercase tracking-wider text-slate-400">Secret Key</label>
+                    <input type="text" id="input-key"
+                        class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-4 text-slate-200 input-glow transition-all mono uppercase"
+                        placeholder="KRYPTOS">
+
+                    <div class="pt-4 space-y-2">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Key Repeater
+                            Visual</label>
+                        <div id="key-repeater" class="key-repeater-grid flex pb-2 min-h-[50px] items-center">
+                            <!-- Populated by JS -->
+                            <span class="text-slate-600 italic text-sm">Waiting for input...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Output -->
+            <div class="mt-8 pt-8 border-t border-slate-700/50">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400" id="label-output">
+                        Ciphertext Result</h3>
+                    <button id="copy-btn"
+                        class="flex items-center space-x-2 text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 px-3 py-1.5 rounded-lg border border-slate-600 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        <span>COPY</span>
+                    </button>
+                </div>
+                <div id="output-text"
+                    class="w-full bg-slate-950/50 border border-emerald-500/20 rounded-xl p-6 text-emerald-400 text-xl md:text-2xl font-bold break-words min-h-[4rem] mono">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Math Breakdown Section -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="md:col-span-2 cyber-card rounded-2xl p-6">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-emerald-400" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    Real-time Math Transformation
+                </h3>
+                <div id="math-display"
+                    class="flex flex-col items-center justify-center p-4 bg-slate-900/30 rounded-xl border border-slate-800 min-h-[120px]">
+                    <div id="math-formula" class="text-xl md:text-2xl text-slate-300">
+                        <!-- LaTeX rendered here -->
+                        Waiting for interaction...
+                    </div>
+                </div>
+            </div>
+            <div class="cyber-card rounded-2xl p-6">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 italic">Index Hint</h3>
+                <div class="space-y-3 text-sm text-slate-400">
+                    <p>A = 0, B = 1, ..., Z = 25</p>
+                    <div class="h-1 w-full bg-slate-800 rounded">
+                        <div id="index-progress"
+                            class="h-full bg-emerald-400 w-0 transition-all duration-300 shadow-[0_0_8px_#34d399]">
+                        </div>
+                    </div>
+                    <p id="current-index" class="mono text-emerald-400 font-bold">Last Active: -</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Theory Section -->
+        <section class="cyber-card rounded-2xl p-8">
+            <h2 class="text-2xl font-bold emerald-highlight mb-4">Cybersecurity Theory: Polyalphabetic Ciphers</h2>
+            <div class="space-y-4 text-slate-400 leading-relaxed">
+                <p>
+                    The <span class="text-slate-200 font-semibold">Vigenère Cipher</span> is a method of encrypting
+                    alphabetic text by using a series of interwoven Caesar ciphers, based on the letters of a keyword.
+                    Unlike the Caesar cipher, which is monoalphabetic (shifting every letter by the same amount), the
+                    Vigenère cipher is <span
+                        class="text-emerald-400/80 underline decoration-emerald-400/30">polyalphabetic</span>.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                    <div class="bg-slate-800/30 p-4 rounded-lg border-l-2 border-emerald-500">
+                        <h4 class="text-slate-200 font-semibold mb-2">Why it was "Le Chiffre Indéchiffrable"</h4>
+                        <p class="text-sm">By using a repeating key, it disrupts frequency analysis. The letter 'E' in
+                            the plaintext might be encrypted to 'G' once, then 'M' later, preventing attackers from
+                            easily spotting common English letter patterns.</p>
+                    </div>
+                    <div class="bg-slate-800/30 p-4 rounded-lg border-l-2 border-blue-500">
+                        <h4 class="text-slate-200 font-semibold mb-2">Vulnerability</h4>
+                        <p class="text-sm">While strong in the 16th century, it was eventually broken using the Kasiski
+                            examination and Friedman test, which identify the key length by looking for recurring
+                            patterns in the ciphertext.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="mt-16 text-slate-600 text-sm mono">
+        &copy; 2024 SECURITY UNIVERSITY LABS // VIGENERE_MODULE_01
+    </footer>
+
+    <!-- JS Logic -->
+    <script>
+        const inputText = document.getElementById('input-text');
+        const inputKey = document.getElementById('input-key');
+        const outputText = document.getElementById('output-text');
+        const keyRepeater = document.getElementById('key-repeater');
+        const mathFormula = document.getElementById('math-formula');
+        const modeEncrypt = document.getElementById('mode-encrypt');
+        const modeDecrypt = document.getElementById('mode-decrypt');
+        const labelInput = document.getElementById('label-input');
+        const labelOutput = document.getElementById('label-output');
+        const copyBtn = document.getElementById('copy-btn');
+        const indexProgress = document.getElementById('index-progress');
+        const currentIndex = document.getElementById('current-index');
+
+        let isEncryptMode = true;
+
+        // Mode Switching
+        modeEncrypt.addEventListener('click', () => {
+            if (!isEncryptMode) {
+                isEncryptMode = true;
+                updateModeUI();
+                processCipher();
+            }
+        });
+
+        modeDecrypt.addEventListener('click', () => {
+            if (isEncryptMode) {
+                isEncryptMode = false;
+                updateModeUI();
+                processCipher();
+            }
+        });
+
+        function updateModeUI() {
+            if (isEncryptMode) {
+                modeEncrypt.classList.add('bg-emerald-500', 'text-slate-900');
+                modeEncrypt.classList.remove('text-slate-400', 'hover:text-emerald-400');
+                modeDecrypt.classList.add('text-slate-400', 'hover:text-emerald-400');
+                modeDecrypt.classList.remove('bg-emerald-500', 'text-slate-900');
+                labelInput.innerText = 'Plaintext';
+                labelOutput.innerText = 'Ciphertext Result';
+                inputText.placeholder = 'Enter text to encrypt...';
+            } else {
+                modeDecrypt.classList.add('bg-emerald-500', 'text-slate-900');
+                modeDecrypt.classList.remove('text-slate-400', 'hover:text-emerald-400');
+                modeEncrypt.classList.add('text-slate-400', 'hover:text-emerald-400');
+                modeEncrypt.classList.remove('bg-emerald-500', 'text-slate-900');
+                labelInput.innerText = 'Ciphertext';
+                labelOutput.innerText = 'Decrypted Plaintext';
+                inputText.placeholder = 'Enter text to decrypt...';
+            }
+        }
+
+        // Vigenere Logic
+        function processCipher() {
+            const text = inputText.value;
+            const key = inputKey.value.toUpperCase().replace(/[^A-Z]/g, '');
+
+            if (!key) {
+                outputText.innerText = text;
+                keyRepeater.innerHTML = '<span class="text-slate-600 italic text-sm">Please enter a key...</span>';
+                mathFormula.innerHTML = 'Waiting for interaction...';
+                return;
+            }
+
+            let result = '';
+            let keyIndex = 0;
+            let visualKeyHtml = '';
+            let lastCharDetails = null;
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                if (/[a-zA-Z]/.test(char)) {
+                    const isUpper = char === char.toUpperCase();
+                    const p = char.toUpperCase().charCodeAt(0) - 65;
+                    const k = key[keyIndex % key.length].charCodeAt(0) - 65;
+
+                    let resIdx;
+                    if (isEncryptMode) {
+                        resIdx = (p + k) % 26;
+                    } else {
+                        resIdx = (p - k + 26) % 26;
+                    }
+
+                    const resChar = String.fromCharCode(resIdx + 65);
+                    result += isUpper ? resChar : resChar.toLowerCase();
+
+                    // Visual Key Build
+                    visualKeyHtml += `<div class="char-box ${i === text.length - 1 ? 'active' : ''}">${key[keyIndex % key.length]}</div>`;
+
+                    // Detail for Math breakdown (record the last processed letter)
+                    lastCharDetails = {
+                        pChar: char.toUpperCase(),
+                        pVal: p,
+                        kChar: key[keyIndex % key.length],
+                        kVal: k,
+                        resVal: resIdx,
+                        resChar: resChar
+                    };
+
+                    keyIndex++;
+                } else {
+                    result += char;
+                    visualKeyHtml += `<div class="char-box opacity-30">—</div>`;
+                }
+            }
+
+            outputText.innerText = result || '...';
+            keyRepeater.innerHTML = visualKeyHtml;
+
+            if (lastCharDetails) {
+                updateMath(lastCharDetails);
+            }
+        }
+
+        function updateMath(details) {
+            const op = isEncryptMode ? '+' : '-';
+            const formula = isEncryptMode
+                ? `C_i = (P_i + K_i) \\pmod{26}`
+                : `P_i = (C_i - K_i + 26) \\pmod{26}`;
+
+            const calculation = isEncryptMode
+                ? `${details.resVal} = (${details.pVal} + ${details.kVal}) \\pmod{26}`
+                : `${details.resVal} = (${details.pVal} - ${details.kVal} + 26) \\pmod{26}`;
+
+            const charMapping = isEncryptMode
+                ? `${details.resChar} = (${details.pChar} \\rightarrow \\text{shifted by } ${details.kChar})`
+                : `${details.resChar} = (${details.pChar} \\rightarrow \\text{reversed by } ${details.kChar})`;
+
+            mathFormula.innerHTML = `
+                <div class="mb-4 text-emerald-400 scale-110">
+                    \\[ ${formula} \\]
+                </div>
+                <div class="space-y-4 text-slate-400 border-t border-slate-800 pt-4 w-full">
+                    <div class="flex justify-between items-center px-4">
+                        <span class="text-xs uppercase font-bold text-slate-500">Numerical Step</span>
+                        <span class="text-sm mono text-emerald-300">\\[ ${calculation} \\]</span>
+                    </div>
+                    <div class="flex justify-between items-center px-4">
+                        <span class="text-xs uppercase font-bold text-slate-500">Character Map</span>
+                        <span class="text-sm mono text-blue-300">\\[ ${charMapping} \\]</span>
+                    </div>
+                </div>
+            `;
+
+            // Re-render KaTeX
+            renderMathInElement(mathFormula, {
+                delimiters: [
+                    { left: "\\[", right: "\\]", display: true },
+                    { left: "$", right: "$", display: false }
+                ]
+            });
+
+            // Update Side Hint
+            const percent = (details.resVal / 25) * 100;
+            indexProgress.style.width = `${percent}%`;
+            currentIndex.innerHTML = `
+                <div class="flex justify-between items-end">
+                    <span>${details.resChar}</span>
+                    <span class="text-xs text-slate-500 font-normal">Idx: ${details.resVal}</span>
+                </div>
+            `;
+        }
+
+        // Listeners
+        inputText.addEventListener('input', () => {
+            processCipher();
+            // Scroll key repeater to end
+            keyRepeater.scrollLeft = keyRepeater.scrollWidth;
+        });
+        inputKey.addEventListener('input', processCipher);
+
+        // Copy Clipboard
+        copyBtn.addEventListener('click', () => {
+            const text = outputText.innerText;
+            if (text && text !== '...') {
+                navigator.clipboard.writeText(text).then(() => {
+                    const originalContent = copyBtn.innerHTML;
+                    copyBtn.innerHTML = '<span>COPIED!</span>';
+                    copyBtn.classList.replace('text-emerald-400', 'text-white');
+                    copyBtn.classList.replace('bg-slate-800', 'bg-emerald-600');
+                    setTimeout(() => {
+                        copyBtn.innerHTML = originalContent;
+                        copyBtn.classList.replace('text-white', 'text-emerald-400');
+                        copyBtn.classList.replace('bg-emerald-600', 'bg-slate-800');
+                    }, 2000);
+                });
+            }
+        });
+
+        // Initialize with defaults for better presentation
+        inputText.value = "ATTACK AT DAWN";
+        inputKey.value = "LEMON";
+        updateModeUI();
+        processCipher();
+    </script>
+</body>
+
+</html>
